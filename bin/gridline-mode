@@ -21,6 +21,7 @@
 # SPDX-License-Identifier: Unlicense
 """Apply the Gridline light or dark variant to follow GNOME's colour scheme."""
 
+import os
 import shutil
 import subprocess
 import sys
@@ -80,7 +81,8 @@ def set_gtk4(name):
         log(f"{target} is not Gridline's, left as it is")
         return
     target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_name(".gtk.css.gridline")
+    # One temp name per process: the service and a manual run may write at once.
+    tmp = target.with_name(f".gtk.css.gridline.{os.getpid()}")
     # libadwaita.css since the theme's gtk.css became a full GTK 4 theme;
     # gtk.css for a theme built before.
     source = root / "gtk-4.0" / "libadwaita.css"
