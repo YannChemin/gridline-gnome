@@ -5,8 +5,8 @@
 A GNOME theme in the look of the Gridline slides and the install window: light-lines
 on a near-black ground, cyan for the system, orange for the human side and the
 guardrails, green for passed checks. It comes in two variants, **dark** and **light**,
-and follows GNOME's light/dark switch (Settings > Appearance, or the Dark Style quick
-toggle).
+and follows the desktop's light/dark switch. It themes **GNOME** and **Cinnamon**; the
+install finds which one is running.
 
 ![GTK 3, libadwaita and the terminal, dark and light](screenshots/overview.png)
 
@@ -15,6 +15,7 @@ toggle).
 | GTK 3 | Adwaita's stylesheet of this GTK, recoloured, plus light-line edges and glows |
 | GTK 4 / libadwaita | colour overrides in `~/.config/gtk-4.0/gtk.css`, plus light-lines; header titles in Orbitron. Plain GTK 4 apps (Chromium in GTK mode, tools without libadwaita) get GTK 4's own theme recoloured |
 | GNOME Shell | the Shell's own stylesheet, recoloured: top bar with a cyan rule, menus and notifications as cards with a light-line edge, Orbitron clock (needs the User Themes extension) |
+| Cinnamon | Cinnamon's default theme, recoloured: panels with a cyan rule on the desktop side, menus, notifications and the calendar as cards with a light-line edge, window list and applets with cyan hover; the light variant is Cinnamon's dark theme turned light |
 | Icons | [Papirus](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) (downloaded) with folders recoloured to the Gridline cyan; for the dark variant, two optional neon sets (below) |
 | Cursors | 24 shapes drawn here, 108 cursor names, 24 to 96 px: dark fill with a cyan light-line outline (dark), white with a deep cyan outline (light); animated busy rings with an orange segment |
 | Wallpapers | the deck's title ground: perspective grid, glowing horizon with an orange start, 3840x2160 |
@@ -33,14 +34,19 @@ toggle).
 ./install.sh --no-activate # copy only
 ./install.sh --uninstall   # remove, and restore the earlier settings
 ./install.sh --icons=neon-hue  # dark-mode icons: gridline, neon-mono or neon-hue
+./install.sh --desktop=cinnamon  # auto (default), gnome, cinnamon or both
 ```
 
+The desktop is the running one (`XDG_CURRENT_DESKTOP`, else a running `gnome-shell` or
+`cinnamon`). Run over ssh with nobody logged in, the install themes the desktops whose
+settings are installed, both if both are; `--desktop=` chooses.
+
 The install downloads Papirus and builds the theme if needed. It saves the earlier
-settings (themes, cursor, accent, fonts, wallpaper, terminal profile, Shell theme) in
+settings (themes, cursor, accent, fonts, wallpaper, terminal profile, Shell or Cinnamon theme) in
 `~/.local/share/gridline-gnome/previous.conf`, and keeps an earlier
 `~/.config/gtk-4.0/gtk.css` as `gtk.css.before-gridline`; `--uninstall` puts both back.
 
-The top bar and menus need the User Themes extension, once:
+On GNOME, the top bar and menus need the User Themes extension, once:
 
 ```sh
 sudo apt install gnome-shell-extension-user-theme
@@ -48,12 +54,24 @@ sudo apt install gnome-shell-extension-user-theme
 ./install.sh
 ```
 
+Cinnamon needs nothing more: its theme is chosen through Cinnamon's own setting. Window
+title bars keep Cinnamon's window-border theme (Themes > Window borders).
+
 ## Light and dark
 
-`gridline-mode.service` (systemd user service, `~/.local/bin/gridline-mode`) watches
-GNOME's colour scheme and applies the matching variant: GTK 3 theme, icons, cursor,
-Shell theme, libadwaita colours and the terminal profile's colours. The wallpaper
-switches by itself (`picture-uri` / `picture-uri-dark`).
+`~/.local/bin/gridline-mode` watches the desktop's colour scheme and applies the matching
+variant: GTK 3 theme, icons, cursor, Shell or Cinnamon theme, libadwaita colours and the
+terminal profile's colours.
+
+- **GNOME**: the switch is Settings > Appearance (or the Dark Style quick toggle); the
+  follower is `gridline-mode.service`, a systemd user service. The wallpaper switches by
+  itself (`picture-uri` / `picture-uri-dark`).
+- **Cinnamon**: the switch is Themes > Settings > Dark mode (*Prefer dark mode* gives
+  Gridline-Dark, the other two choices Gridline-Light). Cinnamon starts no
+  `graphical-session.target`, so the follower runs from
+  `~/.config/autostart/gridline-mode.desktop`, and its log goes to `~/.xsession-errors`.
+  Cinnamon has one wallpaper key: the follower switches it between the two Gridline
+  wallpapers, and leaves a wallpaper of your own alone.
 
 ```sh
 gridline-mode dark      # force one variant once
@@ -101,7 +119,7 @@ Limits:
 
 ```sh
 tools/fetch_icons.sh          # Papirus, latest release (or give a tag)
-python3 tools/build.py        # everything; or: gtk3 gtk4 shell icons neon cursors wallpapers terminal
+python3 tools/build.py        # everything; or: gtk3 gtk4 shell cinnamon icons neon cursors wallpapers terminal
 python3 tools/neon_icons.py collect   # store the icons of newly installed apps
 python3 tools/neon_icons.py preview   # previews/icons-neon.png: Papirus against both neon sets
 ```
@@ -111,9 +129,11 @@ from the downloaded Papirus and not kept with the source. `tools/neon_icons.py` 
 line width, tint and glow (`neonify()`); `convert in.svg 48 hue` prints one icon.
 
 `tools/build.py` reads Adwaita's GTK 3 stylesheet and GNOME Shell's stylesheet from the
-libraries installed on this machine, so rebuild after a GNOME upgrade. The colours are in
-`tools/palette.py`; the light-line additions in `src/gtk3.css`, `src/gtk4.css` and
-`src/shell.css`. Needs `gresource` (libglib2.0-bin), `xcursorgen` (x11-apps) and Pillow;
+libraries installed on this machine, so rebuild after a GNOME upgrade. Cinnamon's theme
+comes from `/usr/share/cinnamon/theme`; on a machine without Cinnamon,
+`tools/fetch_cinnamon.sh` takes it from the `cinnamon-common` package of the apt sources
+(downloaded, not installed). The colours are in `tools/palette.py`; the light-line
+additions in `src/gtk3.css`, `src/gtk4.css`, `src/shell.css` and `src/cinnamon.css`. Needs `gresource` (libglib2.0-bin), `xcursorgen` (x11-apps) and Pillow;
 the neon preview also needs librsvg's GObject bindings (gir1.2-rsvg-2.0, python3-cairo).
 
 ## Licences
@@ -122,7 +142,7 @@ The theme, scripts, cursors and wallpapers are public domain (Unlicense, `LICENS
 The app icons in `src/app-icons` belong to their applications, under their licences.
 Papirus is GPL-3.0 (`icons/LICENSE.Papirus`); Orbitron and Rajdhani are under the SIL
 Open Font License (`fonts/OFL-*.txt`). The recoloured stylesheets derive from Adwaita
-(GTK, LGPL-2.1-or-later) and GNOME Shell (GPL-2.0-or-later).
+(GTK, LGPL-2.1-or-later), GNOME Shell and Cinnamon (both GPL-2.0-or-later).
 
 ## Screenshots
 

@@ -7,6 +7,9 @@
 #                 plus libadwaita.css: libadwaita colour overrides; both
 #                 with the light-lines
 #       gnome-shell  GNOME Shell's stylesheet recoloured, for User Themes
+#       cinnamon  Cinnamon's default theme recoloured (panel, menus, applets);
+#                 read from /usr/share/cinnamon/theme, or fetched from the
+#                 cinnamon-common package by tools/fetch_cinnamon.sh
 #   icons/Gridline-Dark, icons/Gridline-Light
 #       Papirus (tools/fetch_icons.sh) with folders in the Gridline colours
 #   icons/Gridline-Neon-Mono, icons/Gridline-Neon-Hue  (dark only)
@@ -18,8 +21,8 @@
 #   terminal/gridline-dark.dconf, gridline-light.dconf  (GNOME Terminal)
 #
 #   python3 tools/build.py           # everything
-#   python3 tools/build.py cursors   # one part: gtk3 gtk4 shell icons neon
-#                                    # cursors wallpapers terminal
+#   python3 tools/build.py cursors   # one part: gtk3 gtk4 shell cinnamon icons
+#                                    # neon cursors wallpapers terminal
 #
 # Needs: gresource (libglib2.0-bin), xcursorgen (x11-apps), Pillow.
 # SPDX-License-Identifier: Unlicense
@@ -46,6 +49,7 @@ MODES = {"dark": DARK, "light": LIGHT}
 GTK3_LIB = "/usr/lib/x86_64-linux-gnu/libgtk-3.so.0"
 GTK4_LIB = "/usr/lib/x86_64-linux-gnu/libgtk-4.so.1"
 SHELL_RES = "/usr/share/gnome-shell/gnome-shell-theme.gresource"
+CINNAMON_THEME = Path("/usr/share/cinnamon/theme")
 
 
 def theme_dir(mode):
@@ -111,15 +115,28 @@ COLOUR = re.compile(
 )
 
 
-def recolour(css, mode):
-    """Replace every colour literal of a stylesheet."""
+def invert(rgb):
+    """The same hue and saturation at the opposite lightness; white text
+    lands on the ramp's darkest ink rather than on pure black."""
+    h, light, s = colorsys.rgb_to_hls(*(c / 255 for c in rgb))
+    return tuple(c * 255 for c in colorsys.hls_to_rgb(h, max(0.12, 1 - light), s))
+
+
+def recolour(css, mode, flip=False):
+    """Replace every colour literal of a stylesheet. flip turns a dark
+    stylesheet into a light one first (Cinnamon's only theme is dark)."""
+
+    def new_colour(rgb, alpha=None):
+        # Translucent black is a shadow: it stays one in the light variant.
+        shadow = alpha is not None and max(rgb) < 16
+        return remap(mode, invert(rgb) if flip and not shadow else rgb)
 
     def sub(match):
         text = match.group(0)
         if text.startswith("#"):
-            return rgb_hex(remap(mode, hex_rgb(text)))
+            return rgb_hex(new_colour(hex_rgb(text)))
         rgb = tuple(int(match.group(i)) for i in (1, 2, 3))
-        new = tuple(round(c) for c in remap(mode, rgb))
+        new = tuple(round(c) for c in new_colour(rgb, match.group(4)))
         if match.group(4) is not None:
             return f"rgba({new[0]}, {new[1]}, {new[2]}, {match.group(4)})"
         return rgb_hex(new)
@@ -236,6 +253,58 @@ def build_shell(mode):
     css += "\n" + fill("shell.css", mode)
     (out / "gnome-shell.css").write_text(css)
     print(f"gnome-shell {mode}: {len(css.splitlines())} lines")
+
+
+def cinnamon_source():
+    """Cinnamon's default theme: the installed one, or one fetched from its
+    package into build/ when Cinnamon is not installed here."""
+    if (CINNAMON_THEME / "cinnamon.css").is_file():
+        return CINNAMON_THEME
+    fetched = ROOT / "build" / "cinnamon-theme"
+    if not (fetched / "cinnamon.css").is_file():
+        subprocess.run(
+            [str(ROOT / "tools" / "fetch_cinnamon.sh"), str(fetched)], check=True
+        )
+    return fetched
+
+
+NAMED = {"white": "#ffffff", "black": "#000000", "red": "#ff0000"}
+DECLARATION = re.compile(r"([\w-]+\s*:\s*)([^;{}]+)(;)")
+
+
+def named_to_hex(css):
+    """Colour names in declarations as hex, so that recolour sees them."""
+
+    def values(match):
+        value = re.sub(
+            r"\b(white|black|red)\b", lambda m: NAMED[m.group(1)], match.group(2)
+        )
+        return match.group(1) + value + match.group(3)
+
+    return DECLARATION.sub(values, css)
+
+
+def build_cinnamon(mode):
+    """Cinnamon's own stylesheet and images recoloured, plus the light-lines.
+    Cinnamon ships only a dark theme, so the light variant flips lightness
+    before the Gridline ramp."""
+    source = cinnamon_source()
+    out = theme_dir(mode) / "cinnamon"
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    flip = mode == "light"
+    for item in sorted(source.iterdir()):
+        if item.name == "cinnamon.css" or item.suffix not in (".svg", ".png"):
+            continue
+        if item.suffix == ".svg":
+            svg = named_to_hex(item.read_text())
+            (out / item.name).write_text(recolour(svg, mode, flip))
+        else:
+            shutil.copyfile(item, out / item.name)
+    css = recolour(named_to_hex((source / "cinnamon.css").read_text()), mode, flip)
+    css += "\n" + fill("cinnamon.css", mode)
+    (out / "cinnamon.css").write_text(css)
+    print(f"cinnamon {mode}: {len(css.splitlines())} lines, from {source}")
 
 
 # Icons ------------------------------------------------------------------
@@ -849,6 +918,7 @@ PARTS = {
     "gtk3": build_gtk3,
     "gtk4": build_gtk4,
     "shell": build_shell,
+    "cinnamon": build_cinnamon,
     "icons": build_icons,
     "neon": build_neon,
     "cursors": build_cursors,

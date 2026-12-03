@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-# Keeps the Gridline theme in step with GNOME's light/dark switch (Settings >
-# Appearance, or the Dark Style quick toggle). On each change it sets the
-# GTK 3 theme, the icons, the cursor, the Shell theme (when the User Themes
-# extension is on), libadwaita's colours in ~/.config/gtk-4.0/gtk.css and the
-# colours of the "Gridline" GNOME Terminal profile. The wallpaper needs no
-# help: GNOME switches between picture-uri and picture-uri-dark itself.
+# Keeps the Gridline theme in step with the desktop's light/dark switch:
+# GNOME's (Settings > Appearance, or the Dark Style quick toggle) or
+# Cinnamon's (Themes > Settings > Dark mode). On each change it sets the
+# GTK 3 theme, the icons, the cursor, the Shell theme (GNOME, when the User
+# Themes extension is on) or the Cinnamon theme, libadwaita's colours in
+# ~/.config/gtk-4.0/gtk.css and the colours of the "Gridline" GNOME Terminal
+# profile. GNOME switches the wallpaper itself (picture-uri and
+# picture-uri-dark); Cinnamon has one wallpaper key, set here.
+#
+# The desktop is the running one (XDG_CURRENT_DESKTOP); without a session,
+# the ones install.sh recorded in ~/.local/share/gridline-gnome/desktop.
 #
 #   gridline-mode           # apply the current mode, then follow changes
 #   gridline-mode apply     # apply the current mode once
@@ -17,9 +22,10 @@
 # ground); the light variant always uses Gridline-Light. It is kept in
 # ~/.local/share/gridline-gnome/icons.
 #
-# Runs as the systemd user service gridline-mode.service (install.sh).
+# Runs as the systemd user service gridline-mode.service on GNOME, and from
+# ~/.config/autostart/gridline-mode.desktop on Cinnamon (install.sh).
 # SPDX-License-Identifier: Unlicense
-"""Apply the Gridline light or dark variant to follow GNOME's colour scheme."""
+"""Apply the Gridline light or dark variant to follow the desktop's colour scheme."""
 
 import os
 import shutil
@@ -38,6 +44,12 @@ SHARE = DATA / "gridline-gnome"
 MARK = "/* Gridline for GTK 4"
 INTERFACE = "org.gnome.desktop.interface"
 USER_THEME = "org.gnome.shell.extensions.user-theme"
+CINNAMON_INTERFACE = "org.cinnamon.desktop.interface"
+CINNAMON_THEME = "org.cinnamon.theme"
+CINNAMON_BACKGROUND = "org.cinnamon.desktop.background"
+# Cinnamon's dark mode switch (xapps-common); without it, GNOME's key.
+CINNAMON_SCHEME = "org.x.apps.portal"
+DESKTOP_FILE = SHARE / "desktop"
 TERMINAL_PROFILE = "/org/gnome/terminal/legacy/profiles:/:{}/"
 ICON_CHOICE = SHARE / "icons"
 DARK_ICONS = {
@@ -64,9 +76,30 @@ def schema(name):
     return source.lookup(name, True) if source else None
 
 
+def desktops():
+    """The desktops to theme: the running one, else those install.sh found."""
+    running = os.environ.get("XDG_CURRENT_DESKTOP", "").lower().split(":")
+    if any("cinnamon" in name for name in running):
+        return {"cinnamon"}
+    if "gnome" in running:
+        return {"gnome"}
+    if DESKTOP_FILE.exists():
+        found = set(DESKTOP_FILE.read_text().split()) & {"gnome", "cinnamon"}
+        if found:
+            return found
+    return {"gnome"}
+
+
+def scheme_settings():
+    """The settings object and key that hold the light/dark choice."""
+    if desktops() == {"cinnamon"} and schema(CINNAMON_SCHEME):
+        return Gio.Settings.new(CINNAMON_SCHEME), "color-scheme"
+    return Gio.Settings.new(INTERFACE), "color-scheme"
+
+
 def current_mode():
-    scheme = Gio.Settings.new(INTERFACE).get_string("color-scheme")
-    return "dark" if scheme == "prefer-dark" else "light"
+    settings, key = scheme_settings()
+    return "dark" if settings.get_string(key) == "prefer-dark" else "light"
 
 
 def set_gtk4(name):
@@ -135,23 +168,45 @@ def set_terminal(mode):
     subprocess.run(["dconf", "load", path], input=text, text=True, check=False)
 
 
+def set_interface(schema_id, name, icons, cursor):
+    interface = Gio.Settings.new(schema_id)
+    interface.set_string("gtk-theme", name)
+    interface.set_string("icon-theme", icons)
+    interface.set_string("cursor-theme", cursor)
+
+
+def set_cinnamon(mode, name, icons, cursor):
+    set_interface(CINNAMON_INTERFACE, name, icons, cursor)
+    if schema(CINNAMON_THEME):
+        Gio.Settings.new(CINNAMON_THEME).set_string("name", name)
+    # One wallpaper key: switch it only while it shows a Gridline wallpaper.
+    if schema(CINNAMON_BACKGROUND):
+        background = Gio.Settings.new(CINNAMON_BACKGROUND)
+        folder = DATA / "backgrounds" / "gridline"
+        ours = {f"file://{folder}/gridline-{m}.png" for m in ("dark", "light")}
+        if background.get_string("picture-uri") in ours:
+            background.set_string("picture-uri", f"file://{folder}/gridline-{mode}.png")
+
+
 def apply(mode):
     name = f"Gridline-{mode.title()}"
-    interface = Gio.Settings.new(INTERFACE)
-    interface.set_string("gtk-theme", name)
     icons = dark_icons() if mode == "dark" else name
-    interface.set_string("icon-theme", icons)
-    interface.set_string("cursor-theme", f"Gridline-Cursors-{mode.title()}")
-    if schema(USER_THEME):
+    cursor = f"Gridline-Cursors-{mode.title()}"
+    # GNOME's keys always: GTK 4 and portal-based apps read them on Cinnamon too.
+    set_interface(INTERFACE, name, icons, cursor)
+    which = desktops()
+    if "gnome" in which and schema(USER_THEME):
         Gio.Settings.new(USER_THEME).set_string("name", name)
+    if "cinnamon" in which and schema(CINNAMON_INTERFACE):
+        set_cinnamon(mode, name, icons, cursor)
     set_gtk4(name)
     set_terminal(mode)
     Gio.Settings.sync()
-    log(f"{name} applied, icons {icons}")
+    log(f"{name} applied on {', '.join(sorted(which))}, icons {icons}")
 
 
 def follow():
-    interface = Gio.Settings.new(INTERFACE)
+    settings, key = scheme_settings()
     state = {"mode": current_mode()}
     apply(state["mode"])
 
@@ -161,7 +216,7 @@ def follow():
             state["mode"] = mode
             apply(mode)
 
-    interface.connect("changed::color-scheme", changed)
+    settings.connect(f"changed::{key}", changed)
     GLib.MainLoop().run()
 
 

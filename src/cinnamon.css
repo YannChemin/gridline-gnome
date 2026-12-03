@@ -1,0 +1,74 @@
+/* Gridline additions for Cinnamon, appended by tools/build.py to Cinnamon's
+ * own recoloured stylesheet.
+ * SPDX-License-Identifier: Unlicense */
+
+/* Panels: the deck's footer line on the edge that faces the desktop. */
+.panel-top, .panel-bottom, .panel-left, .panel-right {
+  color: ${text};
+  background-color: ${ground};
+}
+.panel-top { box-shadow: inset 0 -1px 0 ${cyan_a55}; }
+.panel-bottom { box-shadow: inset 0 1px 0 ${cyan_a55}; }
+.panel-left { box-shadow: inset -1px 0 0 ${cyan_a55}; }
+.panel-right { box-shadow: inset 1px 0 0 ${cyan_a55}; }
+
+.applet-box:hover, .panel-launchers .launcher:hover {
+  color: ${title};
+  background-color: ${cyan_a10};
+  box-shadow: inset 0 0 0 1px ${cyan_a45};
+}
+.applet-box:highlight {
+  background-color: ${orange_a45};
+}
+
+/* Window list: the focused window carries a cyan rule. */
+.window-list-item-box:hover, .grouped-window-list-item-box:hover {
+  background-color: ${cyan_a10};
+}
+.window-list-item-box:focus, .grouped-window-list-item-box:focus,
+.window-list-item-box:active, .grouped-window-list-item-box:active {
+  background-color: ${cyan_a15};
+  box-shadow: inset 0 0 0 1px ${cyan_a45};
+}
+.workspace-button:outlined {
+  border-color: ${cyan};
+  box-shadow: 0 0 6px ${cyan_a35};
+}
+
+/* Menus, notifications, dialogs: cards with a light-line edge. */
+.popup-menu-content, #notification, .switcher-list, .info-osd,
+.media-keys-osd, .workspace-switch-osd, #Tooltip, .calendar {
+  border: 1px solid ${cyan_a35};
+  box-shadow: 0 0 12px ${cyan_a15};
+}
+.popup-menu-item:active, .popup-sub-menu .popup-menu-item:active {
+  color: ${title};
+  background-color: ${cyan_a15};
+}
+.menu-application-button-selected, .menu-category-button-selected,
+.menu-category-button:hover {
+  color: ${title};
+  background-color: ${cyan_a15};
+  box-shadow: inset 0 0 0 1px ${cyan_a45};
+}
+#menu-search-entry:focus, .run-dialog-entry:focus,
+.prompt-dialog-password-entry:focus {
+  border-color: ${cyan};
+  box-shadow: 0 0 8px ${cyan_a35};
+}
+.calendar-today {
+  color: ${on_accent};
+  background-color: ${accent_bg};
+}
+.calendar-month-label, .calendar-today-day-label {
+  font-family: "Orbitron", sans-serif;
+  font-weight: bold;
+  color: ${cyan};
+}
+.switcher-list .item-box:selected {
+  background-color: ${cyan_a15};
+  border-color: ${cyan};
+}
+.slider {
+  -slider-active-background-color: ${cyan};
+}

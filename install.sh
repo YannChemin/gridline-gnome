@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Installs the Gridline GNOME theme and switches the desktop to it.
+# Installs the Gridline theme and switches the desktop to it: GNOME or
+# Cinnamon, whichever is running (without a session: whichever is
+# installed, or both).
 #
 #   ./install.sh               # for this user (~/.local/share), then activate
 #   ./install.sh --system      # themes, icons and fonts into /usr/share (sudo)
@@ -8,9 +10,11 @@
 #   ./install.sh --icons=neon-hue  # dark-mode icons: gridline (default),
 #                              # neon-mono or neon-hue (gridline-mode icons
 #                              # changes it later)
+#   ./install.sh --desktop=cinnamon  # auto (default), gnome, cinnamon or both
 #
 # What goes where (user install):
-#   ~/.local/share/themes   Gridline-Dark, Gridline-Light (GTK 3, GNOME Shell)
+#   ~/.local/share/themes   Gridline-Dark, Gridline-Light (GTK 3, GTK 4,
+#                           GNOME Shell, Cinnamon)
 #   ~/.local/share/icons    Gridline-Dark/-Light (on Papirus, also copied),
 #                           Gridline-Neon-Mono/-Hue, Gridline-Cursors-Dark/-Light
 #   ~/.local/share/fonts/gridline   Orbitron, Rajdhani
@@ -20,8 +24,9 @@
 #   GNOME Terminal        a "Gridline" profile, made the default
 #   Interface font        Rajdhani SemiBold 12; monospace Hack 11 (terminal),
 #                           if Hack is installed (fonts-hack)
-#   ~/.local/bin/gridline-mode + the user service gridline-mode.service, which
-#                           follows the light/dark switch of GNOME Settings
+#   ~/.local/bin/gridline-mode, which follows the desktop's light/dark switch:
+#                           on GNOME the user service gridline-mode.service,
+#                           on Cinnamon ~/.config/autostart/gridline-mode.desktop
 # The settings found before the first install are saved in
 # ~/.local/share/gridline-gnome/previous.conf for --uninstall.
 # SPDX-License-Identifier: Unlicense
@@ -35,6 +40,11 @@ UUID_DARK=6d0a1c3e-9b1f-4c52-8f1e-677269640001
 SHELL_EXT=user-theme@gnome-shell-extensions.gcampax.github.com
 IFACE=org.gnome.desktop.interface
 BG=org.gnome.desktop.background
+CIFACE=org.cinnamon.desktop.interface
+CBG=org.cinnamon.desktop.background
+CTHEME=org.cinnamon.theme
+CSCHEME=org.x.apps.portal
+AUTOSTART=$CONF/autostart/gridline-mode.desktop
 TERM_LIST=org.gnome.Terminal.ProfilesList
 THEMES=(Gridline-Dark Gridline-Light)
 # Rajdhani runs small: 12 reads like Cantarell 11.
@@ -44,14 +54,15 @@ ICONS=(Gridline-Dark Gridline-Light Gridline-Neon-Mono Gridline-Neon-Hue
     Gridline-Cursors-Dark Gridline-Cursors-Light)
 PAPIRUS=(Papirus Papirus-Dark Papirus-Light)
 
-system=0 activate=1 uninstall=0 icons=
+system=0 activate=1 uninstall=0 icons= desktop=auto
 for arg in "$@"; do
     case $arg in
         --system) system=1 ;;
         --no-activate) activate=0 ;;
         --uninstall) uninstall=1 ;;
         --icons=*) icons=${arg#--icons=} ;;
-        -h | --help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --desktop=*) desktop=${arg#--desktop=} ;;
+        -h | --help) sed -n '2,/^# SPDX/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
         *) echo "Unknown option: $arg (see --help)" >&2; exit 2 ;;
     esac
 done
@@ -59,6 +70,33 @@ done
 say() { printf '\033[38;2;111;243;255m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[38;2;255;122;26mWARNING:\033[0m %s\n' "$*" >&2; }
 has_schema() { gsettings list-schemas 2>/dev/null | grep -qx "$1"; }
+on() { [[ " ${DESKTOPS[*]} " == *" $1 "* ]]; }
+
+detect_desktops() {
+    # The running desktop; without a session (ssh), the installed ones.
+    case $desktop in
+        gnome | cinnamon) DESKTOPS=("$desktop"); return ;;
+        both) DESKTOPS=(gnome cinnamon); return ;;
+        auto) ;;
+        *) echo "--desktop is auto, gnome, cinnamon or both" >&2; exit 2 ;;
+    esac
+    local current=${XDG_CURRENT_DESKTOP:-}
+    current=${current,,}
+    if [[ $current == *cinnamon* ]]; then
+        DESKTOPS=(cinnamon)
+    elif [[ $current == *gnome* ]]; then
+        DESKTOPS=(gnome)
+    elif pgrep -u "$USER" -x cinnamon >/dev/null; then
+        DESKTOPS=(cinnamon)
+    elif pgrep -u "$USER" -x gnome-shell >/dev/null; then
+        DESKTOPS=(gnome)
+    else
+        DESKTOPS=()
+        has_schema org.gnome.shell && DESKTOPS+=(gnome)
+        has_schema $CIFACE && DESKTOPS+=(cinnamon)
+        ((${#DESKTOPS[@]})) || DESKTOPS=(gnome)
+    fi
+}
 
 if ((system)); then
     T=/usr/share/themes I=/usr/share/icons F=/usr/share/fonts/truetype/gridline
@@ -69,38 +107,40 @@ else
 fi
 W=$DATA/backgrounds/gridline
 
-save_previous() {
-    # Only the first install records what the desktop looked like before.
-    [[ -e $PREV ]] && return
-    mkdir -p "$SHARE"
-    {
-        for key in gtk-theme icon-theme cursor-theme accent-color; do
-            echo "$IFACE $key $(gsettings get $IFACE $key)"
-        done
-        for key in picture-uri picture-uri-dark; do
-            echo "$BG $key $(gsettings get $BG $key)"
-        done
-        if has_schema org.gnome.shell.extensions.user-theme; then
-            echo "org.gnome.shell.extensions.user-theme name $(gsettings get org.gnome.shell.extensions.user-theme name)"
-        fi
-        if has_schema $TERM_LIST; then
-            echo "$TERM_LIST default $(gsettings get $TERM_LIST default)"
-        fi
-    } >"$PREV"
-}
-
 remember_key() {
-    # Adds one key to previous.conf if an earlier install did not record it.
+    # Records a key's value before Gridline's first change to it, for
+    # --uninstall; a key recorded by an earlier install is kept as it is.
     local schema=$1 key=$2
+    has_schema "$schema" || return 0
     grep -q "^$schema $key " "$PREV" 2>/dev/null && return
     mkdir -p "$SHARE"
     echo "$schema $key $(gsettings get "$schema" "$key")" >>"$PREV"
 }
 
+save_previous() {
+    local key
+    for key in gtk-theme icon-theme cursor-theme accent-color font-name monospace-font-name; do
+        remember_key $IFACE $key
+    done
+    remember_key $BG picture-uri
+    remember_key $BG picture-uri-dark
+    remember_key org.gnome.shell.extensions.user-theme name
+    remember_key $TERM_LIST default
+    if on cinnamon; then
+        for key in gtk-theme icon-theme cursor-theme font-name; do
+            remember_key $CIFACE $key
+        done
+        remember_key $CBG picture-uri
+        remember_key $CTHEME name
+    fi
+}
+
 setup_fonts() {
-    remember_key $IFACE font-name
-    remember_key $IFACE monospace-font-name
     gsettings set $IFACE font-name "'$UI_FONT'"
+    # Cinnamon has its own interface font; the monospace one is GNOME's key.
+    if on cinnamon && has_schema $CIFACE; then
+        gsettings set $CIFACE font-name "'$UI_FONT'"
+    fi
     if fc-list Hack family | grep -q .; then
         # The Gridline terminal profile has no font of its own: it uses this one.
         gsettings set $IFACE monospace-font-name "'$MONO_FONT'"
@@ -127,6 +167,9 @@ build_if_needed() {
     if [[ ! -e $HERE/themes/Gridline-Dark/gtk-3.0/gtk.css || ! -d $HERE/icons/Gridline-Cursors-Dark ]]; then
         say "Building the theme..."
         python3 "$HERE/tools/build.py"
+    elif [[ ! -e $HERE/themes/Gridline-Dark/cinnamon/cinnamon.css ]]; then
+        say "Building the Cinnamon theme..."
+        python3 "$HERE/tools/build.py" cinnamon
     elif [[ ! -d $HERE/icons/Gridline-Neon-Hue ]]; then
         say "Building the neon icons..."
         python3 "$HERE/tools/build.py" icons neon
@@ -194,6 +237,37 @@ setup_shell() {
     say "GNOME Shell: User Themes enabled"
 }
 
+setup_cinnamon() {
+    if ! has_schema $CIFACE; then
+        warn "Cinnamon's settings are not installed here; Cinnamon skipped"
+        return
+    fi
+    # Cinnamon has one wallpaper key; gridline-mode switches it with the mode.
+    gsettings set $CBG picture-uri "'file://$W/gridline-dark.png'"
+    has_schema $CSCHEME || warn "No Cinnamon dark mode switch (xapps-common); following GNOME's key"
+    # Cinnamon does not start graphical-session.target: the follower runs
+    # from the session's autostart instead of the systemd service.
+    mkdir -p "$(dirname "$AUTOSTART")"
+    cat >"$AUTOSTART" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Gridline light/dark
+Comment=Keeps the Gridline theme in step with Cinnamon's dark mode
+Exec=$HOME/.local/bin/gridline-mode follow
+OnlyShowIn=X-Cinnamon;
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+EOF
+    local current=${XDG_CURRENT_DESKTOP:-}
+    if [[ ${current,,} == *cinnamon* ]]; then
+        pkill -u "$USER" -f "gridline-mode follow" 2>/dev/null || true
+        setsid "$HOME/.local/bin/gridline-mode" follow >/dev/null 2>&1 &
+        say "Cinnamon: light/dark follower running (autostart at each login)"
+    else
+        say "Cinnamon: light/dark follower starts at the next Cinnamon login"
+    fi
+}
+
 setup_gtk4() {
     local css=$CONF/gtk-4.0/gtk.css
     if [[ -e $css ]] && ! head -c 40 "$css" | grep -q '^/\* Gridline for GTK 4'; then
@@ -208,7 +282,7 @@ setup_service() {
     mkdir -p "$(dirname "$unit")"
     cat >"$unit" <<'EOF'
 [Unit]
-Description=Gridline theme: follow GNOME's light/dark switch
+Description=Gridline theme: follow the desktop's light/dark switch
 PartOf=graphical-session.target
 After=graphical-session.target
 
@@ -226,6 +300,8 @@ EOF
 }
 
 activate() {
+    say "Desktop: ${DESKTOPS[*]}"
+    printf '%s\n' "${DESKTOPS[@]}" >"$SHARE/desktop"
     save_previous
     gsettings set $BG picture-uri "'file://$W/gridline-light.png'"
     gsettings set $BG picture-uri-dark "'file://$W/gridline-dark.png'"
@@ -233,9 +309,14 @@ activate() {
     gsettings set $IFACE accent-color "'teal'" 2>/dev/null || true
     setup_terminal
     setup_fonts
-    setup_shell
     setup_gtk4
-    setup_service
+    if on gnome; then
+        setup_shell
+        setup_service
+    fi
+    if on cinnamon; then
+        setup_cinnamon
+    fi
     if [[ -n $icons ]]; then
         "$HOME/.local/bin/gridline-mode" icons "$icons"
     fi
@@ -247,6 +328,8 @@ uninstall() {
     systemctl --user disable --now gridline-mode.service >/dev/null 2>&1 || true
     rm -f "$CONF/systemd/user/gridline-mode.service" "$HOME/.local/bin/gridline-mode"
     systemctl --user daemon-reload || true
+    rm -f "$AUTOSTART"
+    pkill -u "$USER" -f "gridline-mode follow" 2>/dev/null || true
     restore_previous
     if has_schema $TERM_LIST; then
         local list
@@ -285,11 +368,17 @@ if ((uninstall)); then
     uninstall
     exit 0
 fi
+detect_desktops
 build_if_needed
 copy_files
 if ((activate)); then
     activate
-    say "Done. Switch light/dark in Settings > Appearance; the theme follows."
+    if on gnome; then
+        say "Done. Switch light/dark in Settings > Appearance; the theme follows."
+    fi
+    if on cinnamon; then
+        say "Done. Switch light/dark in Themes > Settings > Dark mode; the theme follows."
+    fi
     say "GTK 4 apps already open take the new colours when reopened."
 else
     say "Files copied; nothing activated (run without --no-activate to switch)."
