@@ -7,8 +7,8 @@
 #   ./install.sh --system      # themes, icons and fonts into /usr/share (sudo)
 #   ./install.sh --no-activate # copy the files only, change no setting
 #   ./install.sh --uninstall   # remove it and restore the earlier settings
-#   ./install.sh --icons=neon-hue  # dark-mode icons: gridline (default),
-#                              # neon-mono or neon-hue (gridline-mode icons
+#   ./install.sh --icons=gridline  # dark-mode icons: neon-hue (default),
+#                              # neon-mono or gridline (gridline-mode icons
 #                              # changes it later)
 #   ./install.sh --desktop=cinnamon  # auto (default), gnome, cinnamon or both
 #   ./install.sh --mode=light  # start in dark (default) or light; the

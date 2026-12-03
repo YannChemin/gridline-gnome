@@ -16,7 +16,8 @@
 #   gridline-mode dark      # apply one mode once, whatever GNOME says
 #   gridline-mode light
 #   gridline-mode icons             # show the dark-mode icon choice
-#   gridline-mode icons neon-hue    # choose: gridline, neon-mono or neon-hue
+#   gridline-mode icons neon-mono   # choose: neon-hue (default), neon-mono
+#                                   # or gridline (Papirus)
 #
 # The icon choice applies to the dark variant only (the glow needs a dark
 # ground); the light variant always uses Gridline-Light. It is kept in
@@ -52,6 +53,7 @@ CINNAMON_SCHEME = "org.x.apps.portal"
 DESKTOP_FILE = SHARE / "desktop"
 TERMINAL_PROFILE = "/org/gnome/terminal/legacy/profiles:/:{}/"
 ICON_CHOICE = SHARE / "icons"
+DEFAULT_ICONS = "neon-hue"
 DARK_ICONS = {
     "gridline": "Gridline-Dark",
     "neon-mono": "Gridline-Neon-Mono",
@@ -135,7 +137,7 @@ def icon_root(name):
 
 def dark_icons():
     """The icon theme chosen for the dark variant, if it is installed."""
-    choice = ICON_CHOICE.read_text().strip() if ICON_CHOICE.exists() else "gridline"
+    choice = ICON_CHOICE.read_text().strip() if ICON_CHOICE.exists() else DEFAULT_ICONS
     name = DARK_ICONS.get(choice, "Gridline-Dark")
     if icon_root(name) is None:
         log(f"icon theme {name} not installed, using Gridline-Dark")
@@ -229,7 +231,9 @@ def main():
     elif arg in ("dark", "light"):
         apply(arg)
     elif arg == "icons" and len(sys.argv) == 2:
-        choice = ICON_CHOICE.read_text().strip() if ICON_CHOICE.exists() else "gridline"
+        choice = (
+            ICON_CHOICE.read_text().strip() if ICON_CHOICE.exists() else DEFAULT_ICONS
+        )
         print(f"{choice} ({', '.join(DARK_ICONS)})")
     elif arg == "icons":
         choose_icons(sys.argv[2])

@@ -33,7 +33,7 @@ install finds which one is running.
 ./install.sh --system      # themes, icons and fonts in /usr/share (sudo)
 ./install.sh --no-activate # copy only
 ./install.sh --uninstall   # remove, and restore the earlier settings
-./install.sh --icons=neon-hue  # dark-mode icons: gridline, neon-mono or neon-hue
+./install.sh --icons=gridline  # dark-mode icons: neon-hue (default), neon-mono or gridline
 ./install.sh --desktop=cinnamon  # auto (default), gnome, cinnamon or both
 ./install.sh --mode=light  # start in light; dark is the default
 ```
@@ -103,7 +103,8 @@ gridline-mode icons              # show the current choice
 gridline-mode icons neon-mono    # or neon-hue, or gridline (Papirus)
 ```
 
-The choice is kept in `~/.local/share/gridline-gnome/icons` and applies to the dark
+Gridline-Neon-Hue is the default. The choice is kept in
+`~/.local/share/gridline-gnome/icons` and applies to the dark
 variant only: a glow does not read on the light ground. Set it with `gridline-mode`, not
 with GNOME Tweaks or `gsettings`, or the next light/dark switch puts it back.
 
