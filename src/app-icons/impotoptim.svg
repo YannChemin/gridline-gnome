@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <circle cx="32" cy="32" r="30" fill="#1f6f43"/>
+  <text x="32" y="42" font-family="DejaVu Sans, sans-serif" font-size="30" font-weight="bold"
+        text-anchor="middle" fill="#ffffff">€</text>
+  <path d="M14 46 L24 38 L32 43 L50 24" stroke="#ffe08a" stroke-width="4" fill="none"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M42 24 L50 24 L50 32" stroke="#ffe08a" stroke-width="4" fill="none"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

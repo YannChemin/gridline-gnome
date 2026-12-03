@@ -1,0 +1,59 @@
+/* Gridline additions for GTK 3, appended by tools/build.py to Adwaita's
+ * recoloured GTK 3 stylesheet.
+ * SPDX-License-Identifier: Unlicense */
+
+/* The title rule: a cyan light-line under every header bar. */
+headerbar, .titlebar, window.csd > .titlebar {
+  box-shadow: inset 0 -1px ${cyan_a55}, 0 1px 6px ${cyan_a15};
+}
+headerbar .title {
+  font-family: "Orbitron", sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-size: 0.86em;
+}
+
+/* Cards and popovers: a thin light-line edge. */
+.card, list.boxed-list, popover, .osd {
+  box-shadow: 0 0 0 1px ${cyan_a20}, 0 2px 8px ${shade};
+}
+
+/* Buttons light up on hover and focus. */
+button:hover:not(.flat), button.suggested-action {
+  box-shadow: 0 0 0 1px ${cyan_a45}, 0 0 8px ${cyan_a20};
+}
+button.suggested-action, button.suggested-action:backdrop {
+  background-image: none;
+  background-color: ${accent_bg};
+  color: ${on_accent};
+}
+button.destructive-action, button.destructive-action:backdrop {
+  background-image: none;
+  background-color: transparent;
+  text-shadow: none;
+  color: ${orange};
+  box-shadow: 0 0 0 1px ${orange_a70}, 0 0 8px ${orange_a25};
+}
+entry:focus, spinbutton:focus {
+  border-color: ${cyan_a70};
+  box-shadow: 0 0 8px ${cyan_a25};
+}
+
+/* Progress, sliders and switches as light-lines with a dot. */
+progressbar > trough > progress, scale > trough > highlight, levelbar block.filled {
+  background-color: ${cyan};
+  box-shadow: 0 0 6px ${cyan_a55};
+}
+switch:checked {
+  background-color: ${accent_bg};
+  box-shadow: 0 0 8px ${cyan_a35};
+}
+scale > trough > slider {
+  background-color: ${title};
+  box-shadow: 0 0 0 2px ${cyan}, 0 0 8px ${cyan_a55};
+}
+
+selection, row:selected, .view:selected {
+  background-color: ${accent_bg};
+  color: ${on_accent};
+}

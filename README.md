@@ -1,0 +1,133 @@
+# Gridline for GNOME
+
+![The app grid and the dock with the Gridline-Neon-Hue icons](screenshots/hero.png)
+
+A GNOME theme in the look of the Gridline slides and the install window: light-lines
+on a near-black ground, cyan for the system, orange for the human side and the
+guardrails, green for passed checks. It comes in two variants, **dark** and **light**,
+and follows GNOME's light/dark switch (Settings > Appearance, or the Dark Style quick
+toggle).
+
+![GTK 3, libadwaita and the terminal, dark and light](screenshots/overview.png)
+
+| Part | What it is |
+|---|---|
+| GTK 3 | Adwaita's stylesheet of this GTK, recoloured, plus light-line edges and glows |
+| GTK 4 / libadwaita | colour overrides in `~/.config/gtk-4.0/gtk.css`, plus light-lines; header titles in Orbitron |
+| GNOME Shell | the Shell's own stylesheet, recoloured: top bar with a cyan rule, menus and notifications as cards with a light-line edge, Orbitron clock (needs the User Themes extension) |
+| Icons | [Papirus](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) (downloaded) with folders recoloured to the Gridline cyan; for the dark variant, two optional neon sets (below) |
+| Cursors | 24 shapes drawn here, 108 cursor names, 24 to 96 px: dark fill with a cyan light-line outline (dark), white with a deep cyan outline (light); animated busy rings with an orange segment |
+| Wallpapers | the deck's title ground: perspective grid, glowing horizon with an orange start, 3840x2160 |
+| GNOME Terminal | a "Gridline" profile whose colours follow the mode |
+| Fonts | Orbitron and Rajdhani (OFL), from the slide deck |
+
+![Neon icons: Papirus, Neon mono, Neon hue](previews/icons-neon.png)
+![Cursors](previews/cursors-dark.png)
+![Cursors, light](previews/cursors-light.png)
+
+## Install
+
+```sh
+./install.sh               # for this user, then switch to it
+./install.sh --system      # themes, icons and fonts in /usr/share (sudo)
+./install.sh --no-activate # copy only
+./install.sh --uninstall   # remove, and restore the earlier settings
+./install.sh --icons=neon-hue  # dark-mode icons: gridline, neon-mono or neon-hue
+```
+
+The install downloads Papirus and builds the theme if needed. It saves the earlier
+settings (themes, cursor, accent, wallpaper, terminal profile, Shell theme) in
+`~/.local/share/gridline-gnome/previous.conf`, and keeps an earlier
+`~/.config/gtk-4.0/gtk.css` as `gtk.css.before-gridline`; `--uninstall` puts both back.
+
+The top bar and menus need the User Themes extension, once:
+
+```sh
+sudo apt install gnome-shell-extension-user-theme
+# log out and in, then
+./install.sh
+```
+
+## Light and dark
+
+`gridline-mode.service` (systemd user service, `~/.local/bin/gridline-mode`) watches
+GNOME's colour scheme and applies the matching variant: GTK 3 theme, icons, cursor,
+Shell theme, libadwaita colours and the terminal profile's colours. The wallpaper
+switches by itself (`picture-uri` / `picture-uri-dark`).
+
+```sh
+gridline-mode dark      # force one variant once
+gridline-mode light
+journalctl --user -u gridline-mode   # what it did
+```
+
+### Neon icons (dark variant)
+
+Two icon themes redraw Papirus as Tron-style neon outlines: each shape becomes a bright
+line over a faint tint, Papirus' shadow and highlight layers are dropped, and a two-layer
+glow surrounds the icon. **Gridline-Neon-Mono** draws everything in Gridline cyan;
+**Gridline-Neon-Hue** keeps each icon's own hue as a neon (greys stay cyan), which keeps
+apps easier to tell apart. Applications, places, devices, file types and tray icons are
+converted; toolbar and symbolic icons are inherited, as GTK recolours them anyway.
+Apps that Papirus does not draw (their own icons in `hicolor` or `/usr/share/pixmaps`,
+such as GRASS's `qtgrass`) are converted too: SVG icons the same way, PNG-only icons
+through a raster filter (glowing silhouette, inner edges, tinted body). Their originals
+are stored in `src/app-icons` (with `SOURCES.tsv`), so every build has them;
+`python3 tools/neon_icons.py collect` adds the apps installed since. Those icons keep
+their applications' licences (`src/app-icons/README.md`).
+
+```sh
+gridline-mode icons              # show the current choice
+gridline-mode icons neon-mono    # or neon-hue, or gridline (Papirus)
+```
+
+The choice is kept in `~/.local/share/gridline-gnome/icons` and applies to the dark
+variant only: a glow does not read on the light ground. Set it with `gridline-mode`, not
+with GNOME Tweaks or `gsettings`, or the next light/dark switch puts it back.
+
+Limits:
+
+- GTK 4 apps already open keep their colours until they are reopened; libadwaita reads
+  `gtk.css` only at start-up, and GTK 4.18 has no `prefers-color-scheme` in CSS.
+- Open terminal windows switch at once (the profile is rewritten in place).
+- Flatpak apps do not see `~/.local/share/themes`.
+- A `~/.config/gtk-3.0/gtk.css` of your own is applied on top of the theme and wins
+  where they overlap.
+
+## Build
+
+```sh
+tools/fetch_icons.sh          # Papirus, latest release (or give a tag)
+python3 tools/build.py        # everything; or: gtk3 gtk4 shell icons neon cursors wallpapers terminal
+python3 tools/neon_icons.py collect   # store the icons of newly installed apps
+python3 tools/neon_icons.py preview   # previews/icons-neon.png: Papirus against both neon sets
+```
+
+The neon themes (about 170 MB each, 38 000 icons, a few seconds on 8 cores) are built
+from the downloaded Papirus and not kept with the source. `tools/neon_icons.py` sets the
+line width, tint and glow (`neonify()`); `convert in.svg 48 hue` prints one icon.
+
+`tools/build.py` reads Adwaita's GTK 3 stylesheet and GNOME Shell's stylesheet from the
+libraries installed on this machine, so rebuild after a GNOME upgrade. The colours are in
+`tools/palette.py`; the light-line additions in `src/gtk3.css`, `src/gtk4.css` and
+`src/shell.css`. Needs `gresource` (libglib2.0-bin), `xcursorgen` (x11-apps) and Pillow;
+the neon preview also needs librsvg's GObject bindings (gir1.2-rsvg-2.0, python3-cairo).
+
+## Licences
+
+The theme, scripts, cursors and wallpapers are public domain (Unlicense, `LICENSE`).
+The app icons in `src/app-icons` belong to their applications, under their licences.
+Papirus is GPL-3.0 (`icons/LICENSE.Papirus`); Orbitron and Rajdhani are under the SIL
+Open Font License (`fonts/OFL-*.txt`). The recoloured stylesheets derive from Adwaita
+(GTK, LGPL-2.1-or-later) and GNOME Shell (GPL-2.0-or-later).
+
+## Screenshots
+
+`screenshots/` holds the test captures: `gtk3-*`, `libadwaita-*` and `terminal-*` for each
+variant, and `overview.png`. `tools/screenshots.sh` takes them again (hidden X display,
+this folder's theme, none of your own settings); run it after a change.
+`tools/desktop_shots.sh` takes `desktop-files-<icons>.png` with the installed theme and
+icon set, in a session of its own on a hidden display (a demo home, no file or bookmark
+of yours); `grid` waits while you open the app grid of your real session (that shot stays
+out of git), and `hero` crops it to the grid and the dock for the banner, `hero.png`. The Shell theme
+is not in them: it can only be seen in a running session.

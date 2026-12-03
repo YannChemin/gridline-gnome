@@ -1,0 +1,65 @@
+/* Gridline additions for GNOME Shell, appended by tools/build.py to the
+ * Shell's own recoloured stylesheet.
+ * SPDX-License-Identifier: Unlicense */
+
+/* Top bar: the deck's footer line, cyan with an orange start. */
+#panel {
+  background-color: ${ground};
+  box-shadow: inset 0 -1px 0 ${cyan_a55};
+}
+#panel .panel-button {
+  color: ${text};
+  font-weight: bold;
+}
+#panel .panel-button:hover, #panel .panel-button:active, #panel .panel-button:checked {
+  color: ${title};
+  box-shadow: inset 0 0 0 1px ${cyan_a45};
+  background-color: ${cyan_a10};
+}
+#panel .clock-display {
+  font-family: "Orbitron", sans-serif;
+  font-weight: bold;
+  color: ${cyan};
+}
+#panel .panel-button#panelActivities .workspace-dot {
+  background-color: ${dim};
+}
+#panel .panel-button#panelActivities .workspace-dot:active {
+  background-color: ${cyan};
+}
+
+/* Menus, notifications, dialogs: cards with a light-line edge. */
+.popup-menu-content, .quick-settings, .message, .modal-dialog,
+.switcher-popup .switcher-list, .osd-window, .notification-banner,
+.calendar, .events-button, .world-clocks-button, .weather-button {
+  border: 1px solid ${cyan_a35};
+  box-shadow: 0 0 12px ${cyan_a15};
+}
+.quick-toggle:checked, .quick-menu-toggle .quick-toggle:checked {
+  background-color: ${accent_bg};
+  color: ${on_accent};
+  box-shadow: 0 0 8px ${cyan_a35};
+}
+.slider {
+  -barlevel-active-background-color: ${cyan};
+  -slider-handle-border-color: ${cyan};
+}
+.search-entry:focus, StEntry:focus {
+  border-color: ${cyan};
+  box-shadow: 0 0 8px ${cyan_a35};
+}
+.dash-background {
+  background-color: ${ground};
+  border: 1px solid ${cyan_a35};
+}
+.app-well-app:hover .overview-icon, .show-apps:hover .overview-icon {
+  background-color: ${cyan_a15};
+}
+.workspace-thumbnail-indicator, .window-clone-border {
+  border-color: ${cyan};
+  box-shadow: 0 0 10px ${cyan_a55};
+}
+.modal-dialog-button-box .button:destructive-action,
+.button.destructive-action {
+  color: ${orange};
+}

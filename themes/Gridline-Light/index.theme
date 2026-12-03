@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Gridline-Light
+Comment=Gridline light: light-lines on a pale cyan ground
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Gridline-Light
+IconTheme=Gridline-Light
+CursorTheme=Gridline-Cursors-Light
+ButtonLayout=:minimize,maximize,close

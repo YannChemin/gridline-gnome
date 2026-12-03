@@ -1,0 +1,19 @@
+[/]
+visible-name='Gridline Dark'
+use-theme-colors=false
+background-color='#02050A'
+foreground-color='#CFEFF7'
+bold-color-same-as-fg=false
+bold-color='#E6FCFF'
+cursor-colors-set=true
+cursor-background-color='#6FF3FF'
+cursor-foreground-color='#02050A'
+highlight-colors-set=true
+highlight-background-color='#0B6E83'
+highlight-foreground-color='#E6FCFF'
+palette=['#0A1A22', '#FF5C39', '#7CFFB2', '#FFB347', '#4AA8FF', '#C792EA', '#6FF3FF', '#CFEFF7', '#2E5866', '#FF7A1A', '#A8FFD0', '#FFD27A', '#7CC4FF', '#E0B3FF', '#B5FAFF', '#E6FCFF']
+bold-is-bright=true
+cursor-shape='ibeam'
+cursor-blink-mode='on'
+use-transparent-background=false
+audible-bell=false

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Gridline-Dark
+Comment=Gridline dark: light-lines on a near-black ground
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Gridline-Dark
+IconTheme=Gridline-Dark
+CursorTheme=Gridline-Cursors-Dark
+ButtonLayout=:minimize,maximize,close

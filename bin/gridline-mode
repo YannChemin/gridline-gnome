@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+# Keeps the Gridline theme in step with GNOME's light/dark switch (Settings >
+# Appearance, or the Dark Style quick toggle). On each change it sets the
+# GTK 3 theme, the icons, the cursor, the Shell theme (when the User Themes
+# extension is on), libadwaita's colours in ~/.config/gtk-4.0/gtk.css and the
+# colours of the "Gridline" GNOME Terminal profile. The wallpaper needs no
+# help: GNOME switches between picture-uri and picture-uri-dark itself.
+#
+#   gridline-mode           # apply the current mode, then follow changes
+#   gridline-mode apply     # apply the current mode once
+#   gridline-mode dark      # apply one mode once, whatever GNOME says
+#   gridline-mode light
+#   gridline-mode icons             # show the dark-mode icon choice
+#   gridline-mode icons neon-hue    # choose: gridline, neon-mono or neon-hue
+#
+# The icon choice applies to the dark variant only (the glow needs a dark
+# ground); the light variant always uses Gridline-Light. It is kept in
+# ~/.local/share/gridline-gnome/icons.
+#
+# Runs as the systemd user service gridline-mode.service (install.sh).
+# SPDX-License-Identifier: Unlicense
+"""Apply the Gridline light or dark variant to follow GNOME's colour scheme."""
+
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib
+
+DATA = Path(GLib.get_user_data_dir())
+CONFIG = Path(GLib.get_user_config_dir())
+SHARE = DATA / "gridline-gnome"
+MARK = "/* Gridline for GTK 4"
+INTERFACE = "org.gnome.desktop.interface"
+USER_THEME = "org.gnome.shell.extensions.user-theme"
+TERMINAL_PROFILE = "/org/gnome/terminal/legacy/profiles:/:{}/"
+ICON_CHOICE = SHARE / "icons"
+DARK_ICONS = {
+    "gridline": "Gridline-Dark",
+    "neon-mono": "Gridline-Neon-Mono",
+    "neon-hue": "Gridline-Neon-Hue",
+}
+
+
+def log(text):
+    print(f"gridline-mode: {text}", flush=True)
+
+
+def theme_root(name):
+    """The folder of an installed theme, user copy first."""
+    for base in (DATA / "themes", Path.home() / ".themes", Path("/usr/share/themes")):
+        if (base / name).is_dir():
+            return base / name
+    return None
+
+
+def schema(name):
+    source = Gio.SettingsSchemaSource.get_default()
+    return source.lookup(name, True) if source else None
+
+
+def current_mode():
+    scheme = Gio.Settings.new(INTERFACE).get_string("color-scheme")
+    return "dark" if scheme == "prefer-dark" else "light"
+
+
+def set_gtk4(name):
+    """Copy the variant's libadwaita colours to ~/.config/gtk-4.0/gtk.css,
+    unless that file is someone else's (install.sh backs it up first)."""
+    root = theme_root(name)
+    if root is None:
+        log(f"theme {name} not installed")
+        return
+    target = CONFIG / "gtk-4.0" / "gtk.css"
+    if target.exists() and not target.read_text(errors="replace").startswith(MARK):
+        log(f"{target} is not Gridline's, left as it is")
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(".gtk.css.gridline")
+    shutil.copyfile(root / "gtk-4.0" / "gtk.css", tmp)
+    tmp.replace(target)
+
+
+def icon_root(name):
+    """The folder of an installed icon theme, user copy first."""
+    for base in (DATA / "icons", Path.home() / ".icons", Path("/usr/share/icons")):
+        if (base / name / "index.theme").is_file():
+            return base / name
+    return None
+
+
+def dark_icons():
+    """The icon theme chosen for the dark variant, if it is installed."""
+    choice = ICON_CHOICE.read_text().strip() if ICON_CHOICE.exists() else "gridline"
+    name = DARK_ICONS.get(choice, "Gridline-Dark")
+    if icon_root(name) is None:
+        log(f"icon theme {name} not installed, using Gridline-Dark")
+        return "Gridline-Dark"
+    return name
+
+
+def choose_icons(choice):
+    if choice not in DARK_ICONS:
+        sys.exit(f"gridline-mode: icons is one of {', '.join(DARK_ICONS)}")
+    if icon_root(DARK_ICONS[choice]) is None:
+        sys.exit(f"gridline-mode: {DARK_ICONS[choice]} is not installed (./install.sh)")
+    ICON_CHOICE.parent.mkdir(parents=True, exist_ok=True)
+    ICON_CHOICE.write_text(choice + "\n")
+    log(f"dark icons: {DARK_ICONS[choice]}")
+    if current_mode() == "dark":
+        apply("dark")
+
+
+def set_terminal(mode):
+    uuid_file = SHARE / "terminal" / "profile.uuid"
+    source = SHARE / "terminal" / f"gridline-{mode}.dconf"
+    if not uuid_file.exists() or not source.exists() or not shutil.which("dconf"):
+        return
+    path = TERMINAL_PROFILE.format(uuid_file.read_text().strip())
+    # The profile keeps one name; only its colours follow the mode.
+    text = source.read_text().replace(
+        f"visible-name='Gridline {mode.title()}'", "visible-name='Gridline'"
+    )
+    subprocess.run(["dconf", "load", path], input=text, text=True, check=False)
+
+
+def apply(mode):
+    name = f"Gridline-{mode.title()}"
+    interface = Gio.Settings.new(INTERFACE)
+    interface.set_string("gtk-theme", name)
+    icons = dark_icons() if mode == "dark" else name
+    interface.set_string("icon-theme", icons)
+    interface.set_string("cursor-theme", f"Gridline-Cursors-{mode.title()}")
+    if schema(USER_THEME):
+        Gio.Settings.new(USER_THEME).set_string("name", name)
+    set_gtk4(name)
+    set_terminal(mode)
+    Gio.Settings.sync()
+    log(f"{name} applied, icons {icons}")
+
+
+def follow():
+    interface = Gio.Settings.new(INTERFACE)
+    state = {"mode": current_mode()}
+    apply(state["mode"])
+
+    def changed(_settings, _key):
+        mode = current_mode()
+        if mode != state["mode"]:
+            state["mode"] = mode
+            apply(mode)
+
+    interface.connect("changed::color-scheme", changed)
+    GLib.MainLoop().run()
+
+
+def main():
+    arg = sys.argv[1] if len(sys.argv) > 1 else "follow"
+    if arg == "follow":
+        follow()
+    elif arg == "apply":
+        apply(current_mode())
+    elif arg in ("dark", "light"):
+        apply(arg)
+    elif arg == "icons" and len(sys.argv) == 2:
+        choice = ICON_CHOICE.read_text().strip() if ICON_CHOICE.exists() else "gridline"
+        print(f"{choice} ({', '.join(DARK_ICONS)})")
+    elif arg == "icons":
+        choose_icons(sys.argv[2])
+    else:
+        sys.exit(
+            f"Usage: {Path(sys.argv[0]).name} [follow|apply|dark|light|icons [CHOICE]]"
+        )
+
+
+if __name__ == "__main__":
+    main()

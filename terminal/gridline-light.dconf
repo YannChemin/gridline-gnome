@@ -1,0 +1,19 @@
+[/]
+visible-name='Gridline Light'
+use-theme-colors=false
+background-color='#EEF8FB'
+foreground-color='#0A2530'
+bold-color-same-as-fg=false
+bold-color='#04161D'
+cursor-colors-set=true
+cursor-background-color='#0A7E95'
+cursor-foreground-color='#EEF8FB'
+highlight-colors-set=true
+highlight-background-color='#0A7E95'
+highlight-foreground-color='#FFFFFF'
+palette=['#0A2530', '#C8331A', '#13894F', '#B87A00', '#1E6FC2', '#8A3FB8', '#087F96', '#B7D3DC', '#5D7A86', '#D9600A', '#1BA862', '#D29500', '#3B8BE0', '#A65DD6', '#0AA3BF', '#FFFFFF']
+bold-is-bright=true
+cursor-shape='ibeam'
+cursor-blink-mode='on'
+use-transparent-background=false
+audible-bell=false

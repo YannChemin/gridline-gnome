@@ -1,0 +1,12 @@
+# Fetched by tools/fetch_icons.sh (about 250 MB); not part of the source.
+icons/Papirus/
+icons/Papirus-Dark/
+icons/Papirus-Light/
+build/
+__pycache__/
+# Built by tools/neon_icons.py (about 170 MB each).
+icons/Gridline-Neon-Mono/
+icons/Gridline-Neon-Hue/
+.ruff_cache/
+# App-grid shots come from the real session (top bar, own apps); kept local.
+screenshots/desktop-grid-*.png
