@@ -13,7 +13,7 @@ toggle).
 | Part | What it is |
 |---|---|
 | GTK 3 | Adwaita's stylesheet of this GTK, recoloured, plus light-line edges and glows |
-| GTK 4 / libadwaita | colour overrides in `~/.config/gtk-4.0/gtk.css`, plus light-lines; header titles in Orbitron |
+| GTK 4 / libadwaita | colour overrides in `~/.config/gtk-4.0/gtk.css`, plus light-lines; header titles in Orbitron. Plain GTK 4 apps (Chromium in GTK mode, tools without libadwaita) get GTK 4's own theme recoloured |
 | GNOME Shell | the Shell's own stylesheet, recoloured: top bar with a cyan rule, menus and notifications as cards with a light-line edge, Orbitron clock (needs the User Themes extension) |
 | Icons | [Papirus](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) (downloaded) with folders recoloured to the Gridline cyan; for the dark variant, two optional neon sets (below) |
 | Cursors | 24 shapes drawn here, 108 cursor names, 24 to 96 px: dark fill with a cyan light-line outline (dark), white with a deep cyan outline (light); animated busy rings with an orange segment |
@@ -91,6 +91,9 @@ Limits:
   `gtk.css` only at start-up, and GTK 4.18 has no `prefers-color-scheme` in CSS.
 - Open terminal windows switch at once (the profile is rewritten in place).
 - Flatpak apps do not see `~/.local/share/themes`.
+- Chromium follows the theme only in its GTK mode: Settings > Appearance > Theme: GTK,
+  with "Use system title bar and borders" off (Chromium then draws its own frame in the
+  theme's colours). `tools/shots/chromium.sh` shows it with GTK 3 and GTK 4.
 - A `~/.config/gtk-3.0/gtk.css` of your own is applied on top of the theme and wins
   where they overlap.
 

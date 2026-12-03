@@ -3,7 +3,9 @@
 #
 #   themes/Gridline-Dark, themes/Gridline-Light
 #       gtk-3.0   Adwaita's GTK 3 stylesheet recoloured, plus the light-lines
-#       gtk-4.0   libadwaita colour overrides, plus the light-lines
+#       gtk-4.0   GTK 4's own theme recoloured (plain GTK 4 apps, Chromium),
+#                 plus libadwaita.css: libadwaita colour overrides; both
+#                 with the light-lines
 #       gnome-shell  GNOME Shell's stylesheet recoloured, for User Themes
 #   icons/Gridline-Dark, icons/Gridline-Light
 #       Papirus (tools/fetch_icons.sh) with folders in the Gridline colours
@@ -42,6 +44,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 MODES = {"dark": DARK, "light": LIGHT}
 GTK3_LIB = "/usr/lib/x86_64-linux-gnu/libgtk-3.so.0"
+GTK4_LIB = "/usr/lib/x86_64-linux-gnu/libgtk-4.so.1"
 SHELL_RES = "/usr/share/gnome-shell/gnome-shell-theme.gresource"
 
 
@@ -192,10 +195,32 @@ def build_gtk3(mode):
 
 
 def build_gtk4(mode):
+    """Two stylesheets. gtk.css: GTK 4's own theme of this GTK, recoloured,
+    with its assets and the light-lines; GTK 4 loads it as the whole theme of
+    every GTK 4 app that does not use libadwaita (Chromium in GTK mode,
+    plain GTK 4 tools). libadwaita.css: only the colour overrides and the
+    light-lines, which gridline-mode copies to ~/.config/gtk-4.0/gtk.css,
+    the one place libadwaita apps read a theme from."""
     out = theme_dir(mode) / "gtk-4.0"
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "gtk.css").write_text(fill("gtk4.css", mode))
-    print(f"gtk-4.0 {mode}")
+    if out.exists():
+        shutil.rmtree(out)
+    (out / "assets").mkdir(parents=True)
+    base = "/org/gtk/libgtk/theme/Default/"
+    source = "Default-dark.css" if mode == "dark" else "Default-light.css"
+    css = extract(GTK4_LIB, base + source).decode()
+    listing = subprocess.run(
+        ["gresource", "list", GTK4_LIB], check=True, capture_output=True, text=True
+    ).stdout.split()
+    for path in listing:
+        if path.startswith(base + "assets/"):
+            (out / "assets" / Path(path).name).write_bytes(extract(GTK4_LIB, path))
+    adwaita = fill("gtk4.css", mode)
+    (out / "libadwaita.css").write_text(adwaita)
+    css = recolour(css, mode) + "\n" + adwaita
+    (out / "gtk.css").write_text(css)
+    if mode == "dark":
+        (out / "gtk-dark.css").write_text(css)
+    print(f"gtk-4.0 {mode}: {len(css.splitlines())} lines, plus libadwaita.css")
 
 
 def build_shell(mode):

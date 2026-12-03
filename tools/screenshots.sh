@@ -26,7 +26,7 @@ shot() {  # shot <file> <python script> <mode>
         "python3 '$2' '$3' 2>/dev/null & sleep 2.6; import -window root '$1'; wait"
 }
 for mode in dark light; do
-    cp "$ROOT/themes/Gridline-${mode^}/gtk-4.0/gtk.css" "$tmp/config/gtk-4.0/gtk.css"
+    cp "$ROOT/themes/Gridline-${mode^}/gtk-4.0/libadwaita.css" "$tmp/config/gtk-4.0/gtk.css"
     shot "$OUT/gtk3-$mode.png" "$ROOT/tools/shots/gtk3_window.py" "$mode"
     shot "$OUT/libadwaita-$mode.png" "$ROOT/tools/shots/gtk4_window.py" "$mode"
     shot "$OUT/terminal-$mode.png" "$ROOT/tools/shots/terminal_window.py" "$mode"
