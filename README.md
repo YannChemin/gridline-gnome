@@ -19,7 +19,7 @@ toggle).
 | Cursors | 24 shapes drawn here, 108 cursor names, 24 to 96 px: dark fill with a cyan light-line outline (dark), white with a deep cyan outline (light); animated busy rings with an orange segment |
 | Wallpapers | the deck's title ground: perspective grid, glowing horizon with an orange start, 3840x2160 |
 | GNOME Terminal | a "Gridline" profile whose colours follow the mode |
-| Fonts | Orbitron and Rajdhani (OFL), from the slide deck |
+| Fonts | Orbitron and Rajdhani (OFL), from the slide deck; the interface font is set to Rajdhani SemiBold 12, and the monospace (terminal) font to Hack 11 when Hack is installed (`fonts-hack`) |
 
 ![Neon icons: Papirus, Neon mono, Neon hue](previews/icons-neon.png)
 ![Cursors](previews/cursors-dark.png)
@@ -36,7 +36,7 @@ toggle).
 ```
 
 The install downloads Papirus and builds the theme if needed. It saves the earlier
-settings (themes, cursor, accent, wallpaper, terminal profile, Shell theme) in
+settings (themes, cursor, accent, fonts, wallpaper, terminal profile, Shell theme) in
 `~/.local/share/gridline-gnome/previous.conf`, and keeps an earlier
 `~/.config/gtk-4.0/gtk.css` as `gtk.css.before-gridline`; `--uninstall` puts both back.
 

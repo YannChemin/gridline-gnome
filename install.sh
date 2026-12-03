@@ -18,6 +18,8 @@
 #   ~/.config/gtk-4.0/gtk.css   libadwaita colours (an earlier file is kept
 #                               as gtk.css.before-gridline)
 #   GNOME Terminal        a "Gridline" profile, made the default
+#   Interface font        Rajdhani SemiBold 12; monospace Hack 11 (terminal),
+#                           if Hack is installed (fonts-hack)
 #   ~/.local/bin/gridline-mode + the user service gridline-mode.service, which
 #                           follows the light/dark switch of GNOME Settings
 # The settings found before the first install are saved in
@@ -35,6 +37,9 @@ IFACE=org.gnome.desktop.interface
 BG=org.gnome.desktop.background
 TERM_LIST=org.gnome.Terminal.ProfilesList
 THEMES=(Gridline-Dark Gridline-Light)
+# Rajdhani runs small: 12 reads like Cantarell 11.
+UI_FONT='Rajdhani SemiBold 12'
+MONO_FONT='Hack 11'
 ICONS=(Gridline-Dark Gridline-Light Gridline-Neon-Mono Gridline-Neon-Hue
     Gridline-Cursors-Dark Gridline-Cursors-Light)
 PAPIRUS=(Papirus Papirus-Dark Papirus-Light)
@@ -82,6 +87,29 @@ save_previous() {
             echo "$TERM_LIST default $(gsettings get $TERM_LIST default)"
         fi
     } >"$PREV"
+}
+
+remember_key() {
+    # Adds one key to previous.conf if an earlier install did not record it.
+    local schema=$1 key=$2
+    grep -q "^$schema $key " "$PREV" 2>/dev/null && return
+    mkdir -p "$SHARE"
+    echo "$schema $key $(gsettings get "$schema" "$key")" >>"$PREV"
+}
+
+setup_fonts() {
+    remember_key $IFACE font-name
+    remember_key $IFACE monospace-font-name
+    gsettings set $IFACE font-name "'$UI_FONT'"
+    if fc-list Hack family | grep -q .; then
+        # The Gridline terminal profile has no font of its own: it uses this one.
+        gsettings set $IFACE monospace-font-name "'$MONO_FONT'"
+        say "Fonts: interface $UI_FONT, monospace and terminal $MONO_FONT"
+    else
+        say "Fonts: interface $UI_FONT"
+        warn "Hack is not installed, the monospace font stays as it is:"
+        warn "  sudo apt install fonts-hack   (then run ./install.sh again)"
+    fi
 }
 
 restore_previous() {
@@ -204,6 +232,7 @@ activate() {
     # Teal is the nearest system accent, for whatever does not read our CSS.
     gsettings set $IFACE accent-color "'teal'" 2>/dev/null || true
     setup_terminal
+    setup_fonts
     setup_shell
     setup_gtk4
     setup_service
