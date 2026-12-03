@@ -11,6 +11,8 @@
 #                              # neon-mono or neon-hue (gridline-mode icons
 #                              # changes it later)
 #   ./install.sh --desktop=cinnamon  # auto (default), gnome, cinnamon or both
+#   ./install.sh --mode=light  # start in dark (default) or light; the
+#                              # desktop's own switch changes it later
 #
 # What goes where (user install):
 #   ~/.local/share/themes   Gridline-Dark, Gridline-Light (GTK 3, GTK 4,
@@ -54,7 +56,7 @@ ICONS=(Gridline-Dark Gridline-Light Gridline-Neon-Mono Gridline-Neon-Hue
     Gridline-Cursors-Dark Gridline-Cursors-Light)
 PAPIRUS=(Papirus Papirus-Dark Papirus-Light)
 
-system=0 activate=1 uninstall=0 icons= desktop=auto
+system=0 activate=1 uninstall=0 icons= desktop=auto mode=dark
 for arg in "$@"; do
     case $arg in
         --system) system=1 ;;
@@ -62,10 +64,16 @@ for arg in "$@"; do
         --uninstall) uninstall=1 ;;
         --icons=*) icons=${arg#--icons=} ;;
         --desktop=*) desktop=${arg#--desktop=} ;;
+        --mode=*) mode=${arg#--mode=} ;;
         -h | --help) sed -n '2,/^# SPDX/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
         *) echo "Unknown option: $arg (see --help)" >&2; exit 2 ;;
     esac
 done
+
+case $mode in
+    dark | light) ;;
+    *) echo "--mode is dark or light" >&2; exit 2 ;;
+esac
 
 say() { printf '\033[38;2;111;243;255m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[38;2;255;122;26mWARNING:\033[0m %s\n' "$*" >&2; }
@@ -126,12 +134,14 @@ save_previous() {
     remember_key $BG picture-uri-dark
     remember_key org.gnome.shell.extensions.user-theme name
     remember_key $TERM_LIST default
+    remember_key $IFACE color-scheme
     if on cinnamon; then
         for key in gtk-theme icon-theme cursor-theme font-name; do
             remember_key $CIFACE $key
         done
         remember_key $CBG picture-uri
         remember_key $CTHEME name
+        remember_key $CSCHEME color-scheme
     fi
 }
 
@@ -237,6 +247,21 @@ setup_shell() {
     say "GNOME Shell: User Themes enabled"
 }
 
+set_mode() {
+    # The desktop's own light/dark switch, so that it and the theme agree;
+    # gridline-mode follows it from then on.
+    # GNOME's Settings writes 'default' for Light.
+    if [[ $mode == dark ]]; then
+        gsettings set $IFACE color-scheme "'prefer-dark'"
+    else
+        gsettings set $IFACE color-scheme "'default'"
+    fi
+    if on cinnamon && has_schema $CSCHEME; then
+        gsettings set $CSCHEME color-scheme "'prefer-$mode'"
+    fi
+    say "Mode: $mode"
+}
+
 setup_cinnamon() {
     if ! has_schema $CIFACE; then
         warn "Cinnamon's settings are not installed here; Cinnamon skipped"
@@ -307,6 +332,7 @@ activate() {
     gsettings set $BG picture-uri-dark "'file://$W/gridline-dark.png'"
     # Teal is the nearest system accent, for whatever does not read our CSS.
     gsettings set $IFACE accent-color "'teal'" 2>/dev/null || true
+    set_mode
     setup_terminal
     setup_fonts
     setup_gtk4

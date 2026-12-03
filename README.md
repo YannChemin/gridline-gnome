@@ -35,7 +35,11 @@ install finds which one is running.
 ./install.sh --uninstall   # remove, and restore the earlier settings
 ./install.sh --icons=neon-hue  # dark-mode icons: gridline, neon-mono or neon-hue
 ./install.sh --desktop=cinnamon  # auto (default), gnome, cinnamon or both
+./install.sh --mode=light  # start in light; dark is the default
 ```
+
+The install starts in the dark variant, or the light one with `--mode=light`, and sets the
+desktop's own light/dark switch to match; that switch changes it later.
 
 The desktop is the running one (`XDG_CURRENT_DESKTOP`, else a running `gnome-shell` or
 `cinnamon`). Run over ssh with nobody logged in, the install themes the desktops whose
